@@ -12,10 +12,11 @@ import java.util.List;
 /** SQLite store for downloads, library metadata and reading progress. Cookies are never stored. */
 public class Store extends SQLiteOpenHelper {
     public static final String QUEUED = "queued", RUNNING = "running", PAUSED = "paused",
-            AUTH = "auth", WAITING = "waiting", READY = "ready", FAILED = "failed";
+            AUTH = "auth", WAITING = "waiting", READY = "ready", FAILED = "failed", SAVE_FAILED = "save_failed";
 
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
     private static Store instance;
+    private final Context context;
 
     public static synchronized Store get(Context c) {
         if (instance == null) instance = new Store(c.getApplicationContext());
@@ -28,6 +29,7 @@ public class Store extends SQLiteOpenHelper {
 
     Store(Context c, String name) {
         super(c, name, null, VERSION);
+        context=c.getApplicationContext();
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -37,7 +39,8 @@ public class Store extends SQLiteOpenHelper {
                 + " etag TEXT DEFAULT '', error TEXT DEFAULT '', ua TEXT DEFAULT '',"
                 + " verification TEXT DEFAULT '', link TEXT DEFAULT '',"
                 + " history_hidden INTEGER NOT NULL DEFAULT 0, page INTEGER DEFAULT 0,"
-                + " pages INTEGER DEFAULT 0, created INTEGER)");
+                + " pages INTEGER DEFAULT 0, created INTEGER,"
+                + " replaces INTEGER NOT NULL DEFAULT 0, replaces_uri TEXT NOT NULL DEFAULT '')");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int old, int next) {
@@ -50,6 +53,61 @@ public class Store extends SQLiteOpenHelper {
                     + " WHERE status='auth' AND error LIKE 'VK 预览页%'");
         }
         if (old < 4) db.execSQL("ALTER TABLE items ADD COLUMN history_hidden INTEGER NOT NULL DEFAULT 0");
+        if (old < 5) {
+            db.execSQL("ALTER TABLE items ADD COLUMN replaces INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE items ADD COLUMN replaces_uri TEXT NOT NULL DEFAULT ''");
+        }
+    }
+
+    /** Keep the original book readable/discoverable until its replacement is validated. */
+    public synchronized Item addRecovery(long bookId, String url, String source, String title,
+                                         String tree, String ua) {
+        Item book = item(bookId);
+        if (book == null || !READY.equals(book.status)) return null;
+        for (Item candidate : all()) if (candidate.replaces == bookId
+                && !READY.equals(candidate.status) && !FAILED.equals(candidate.status)) return candidate;
+        ContentValues values = new ContentValues();
+        values.put("url", url);values.put("link", url);values.put("source", source);
+        values.put("title", Names.title(title));values.put("series", book.series);
+        values.put("tree", tree);values.put("ua", ua);values.put("status", PAUSED);
+        values.put("created", System.currentTimeMillis());
+        values.put("replaces", bookId);values.put("replaces_uri", book.uri);
+        return item(getWritableDatabase().insertOrThrow("items", null, values));
+    }
+
+    /** Atomically publish a transfer and, when requested, update the same library identity. */
+    public synchronized long publish(long id, ContentValues completed) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            Item job = item(id);
+            if (job == null) return -1;
+            long targetId = id;
+            if (job.replaces > 0) {
+                Item book = item(job.replaces);
+                if (book == null || !READY.equals(book.status) || !book.uri.equals(job.replacesUri)) return -1;
+                ContentValues replacement = new ContentValues(completed);
+                replacement.put("page", Math.max(0, Math.min(book.page, completed.getAsInteger("pages") - 1)));
+                replacement.put("url", job.url);replacement.put("link", job.link);
+                replacement.put("source", job.source);replacement.put("ua", job.ua);
+                replacement.put("tree", job.tree);replacement.put("etag", job.etag);
+                replacement.put("history_hidden", 1); // The new transfer owns its history row.
+                update(book.id, replacement);
+                targetId = book.id;
+            }
+            update(id, completed);
+            db.setTransactionSuccessful();
+            return targetId;
+        } finally {db.endTransaction();}
+    }
+
+    public synchronized Item relink(long id, String previousUri, String uri, int pages, long bytes) {
+        Item book = item(id);
+        if (book == null || book.replaces > 0 || !READY.equals(book.status) || !previousUri.equals(book.uri)) return null;
+        ContentValues values = new ContentValues();values.put("uri", uri);values.put("pages", pages);
+        values.put("page", Math.max(0, Math.min(book.page, pages - 1)));
+        values.put("done", bytes);values.put("total", bytes);values.put("error", "");
+        update(id, values);return item(id);
     }
 
     public synchronized Item add(String url, String source, String title, String tree, String ua) {
@@ -135,7 +193,16 @@ public class Store extends SQLiteOpenHelper {
         }
     }
 
-    public void recover() {
+    public synchronized void recover() {
+        // A validated complete local PDF needs only saving again, never a new transfer.
+        try(Cursor interrupted=getReadableDatabase().query("items",null,
+                "status IN (?,?) AND pages>0 AND total>0 AND done=total",new String[]{RUNNING,QUEUED},null,null,null)){
+            while(interrupted.moveToNext()){
+                Item item=read(interrupted);
+                if(Files.part(context,item.id).length()==item.total)
+                    status(item.id,SAVE_FAILED,T.s(R.string.downloads_save_pending_note));
+            }
+        }
         ContentValues waiting = new ContentValues();
         waiting.put("status", PAUSED);
         waiting.put("error", T.s(R.string.status_recover));
@@ -164,6 +231,8 @@ public class Store extends SQLiteOpenHelper {
         item.ua = str(c, "ua");
         item.verification = str(c, "verification");
         item.link = str(c, "link");
+        item.replaces = num(c, "replaces");
+        item.replacesUri = str(c, "replaces_uri");
         item.page = (int) num(c, "page");
         item.pages = (int) num(c, "pages");
         return item;
@@ -178,9 +247,9 @@ public class Store extends SQLiteOpenHelper {
     }
 
     public static class Item {
-        public long id, done, total;
+        public long id, done, total, replaces;
         public int page, pages;
         public String url, source, title, series, status, uri, tree, etag, error, ua,
-                verification, link;
+                verification, link, replacesUri;
     }
 }

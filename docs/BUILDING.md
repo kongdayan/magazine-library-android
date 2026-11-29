@@ -7,7 +7,7 @@
 | JDK | 17 |
 | Android SDK platform | 36 |
 | Android Build Tools | 35.0.0 |
-| Gradle | 8.11.1 (wrapper included) |
+| Gradle | 8.14.6 (wrapper included) |
 | Minimum device | Android 10 (API 29) |
 
 Create `local.properties` in the repository root:
@@ -40,7 +40,7 @@ universal APK unless a tool insists on an ABI name.
 
 ## Versioning
 
-`versionName` defaults to `1.4.0`; `versionCode` is derived as
+`versionName` defaults to `1.5.21`; `versionCode` is derived as
 `major * 10000 + minor * 100 + patch`. Override both without editing files:
 
 ```sh
@@ -102,7 +102,9 @@ adb shell am instrument -w -e mode catalog \
 - **`SDK location not found`** — create `local.properties` or set `ANDROID_HOME`.
 - **Unsupported class file major version** — Gradle is running on a JDK newer than 17; set
   `JAVA_HOME` to a JDK 17 installation.
-- **`App not installed` after switching signing keys** — uninstall the previous copy first;
-  Android refuses to replace an app signed by a different key.
+- **`App not installed` after switching signing keys** — use an APK signed with the installed
+  app's key so the upgrade retains books and settings. Android refuses replacement with a
+  different signer; uninstalling would remove app data. Local HONOR artifacts retain that
+  device's existing signer; community artifacts retain the public community signer.
 - **Release APK is unsigned** — `signing/keystore.properties` is missing or the
   `SIGNING_STORE_FILE` path is wrong.

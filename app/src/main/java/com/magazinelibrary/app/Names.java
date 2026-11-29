@@ -17,6 +17,15 @@ public final class Names {
                 .replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", " ").replaceAll("\\s+", " ").trim();
         return s.isEmpty() ? "Magazine" : s.substring(0, Math.min(180, s.length()));
     }
+    /** User edits must not silently fall back to the generic download name. */
+    public static String editedTitle(String raw) {
+        if (raw == null) return "";
+        String candidate = raw.trim().replaceAll("(?i)\\.pdf$", "")
+                .replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", " ").replaceAll("\\s+", " ").trim();
+        if (candidate.isEmpty() || candidate.matches("[.\\s]+")) return "";
+        return title(candidate);
+    }
+
     public static String series(String raw) {
         String s = title(raw);
         String[] pieces = s.split("\\s+[-–—]\\s+");

@@ -24,6 +24,7 @@ outputs/
 # Local verification captures (curated images live in docs/images)
 verification/
 captures/
+docs/ux-evidence/
 
 # Signing keys: only the public community key used for sideload releases is tracked.
 *.jks

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <permission android:name="${applicationId}.INTERNAL_EVENTS" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.INTERNAL_EVENTS" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -11,6 +14,7 @@
     <application
         android:name=".App"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
@@ -39,6 +43,7 @@
         </activity>
 
         <activity android:name=".ReaderActivity" android:exported="false" />
+        <activity android:name=".StorageCleanupActivity" android:exported="false" />
 
         <activity
             android:name=".AboutActivity"

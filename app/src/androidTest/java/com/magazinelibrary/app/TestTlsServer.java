@@ -13,6 +13,9 @@ import javax.net.ssl.*;
 final class TestTlsServer implements AutoCloseable {
     final byte[] pdf;final SSLServerSocket server;final SSLSocketFactory previous;
     volatile boolean cookieSeen,rangeSeen,cookieLeaked,secondCookieSeen,closed;final ExecutorService pool=Executors.newCachedThreadPool();
+    final Map<String,java.util.concurrent.atomic.AtomicInteger> requests=new ConcurrentHashMap<>();
+    volatile int lastRange=-1;
+    int requestsFor(String path){java.util.concurrent.atomic.AtomicInteger count=requests.get(path);return count==null?0:count.get();}
     TestTlsServer(Context testContext)throws Exception {
         KeyStore keys=KeyStore.getInstance("PKCS12");try(InputStream in=testContext.getAssets().open("fixture.p12")){keys.load(in,"test-only".toCharArray());}
         KeyManagerFactory km=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());km.init(keys,"test-only".toCharArray());TrustManagerFactory tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());tm.init(keys);
@@ -26,14 +29,18 @@ final class TestTlsServer implements AutoCloseable {
     private void serve(SSLSocket socket){try(socket){
         socket.setSoTimeout(10000);BufferedReader input=new BufferedReader(new InputStreamReader(socket.getInputStream(),java.nio.charset.StandardCharsets.US_ASCII));String request=input.readLine();if(request==null)return;String path=request.split(" ")[1];Map<String,String> headers=new HashMap<>();String line;while((line=input.readLine())!=null&&!line.isEmpty()){int at=line.indexOf(':');if(at>0)headers.put(line.substring(0,at).toLowerCase(Locale.ROOT),line.substring(at+1).trim());}
         OutputStream out=socket.getOutputStream();String cookie=headers.getOrDefault("cookie","");
+        requests.computeIfAbsent(path,key->new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
         if(path.startsWith("/auth")){respond(out,403,"cf-mitigated: challenge\r\nContent-Type: text/html\r\n","<html>Verify your session</html>".getBytes());return;}
         if(path.startsWith("/html")){respond(out,200,"Content-Type: text/html\r\n","<html>This is not a PDF</html>".getBytes());return;}
+        if(path.startsWith("/gone")){respond(out,404,"Content-Type: text/html\r\n","<html>File unavailable</html>".getBytes());return;}
         if(path.startsWith("/redirect")){respond(out,302,"Location: "+url("/pdf")+"\r\nSet-Cookie: second=ok; Path=/; Secure\r\n",new byte[0]);return;}
         if(path.startsWith("/cross")){respond(out,302,"Location: https://127.0.0.1:"+server.getLocalPort()+"/isolated\r\n",new byte[0]);return;}
         if(path.startsWith("/isolated")){cookieLeaked=cookie.contains("fixtureSession");respond(out,200,"Content-Type: application/pdf\r\nETag: \"fixture-v1\"\r\n",pdf);return;}
         cookieSeen|=cookie.contains("fixtureSession=authorized");secondCookieSeen|=cookie.contains("second=ok");
         if(!cookie.contains("fixtureSession=authorized")){respond(out,403,"Content-Type: text/html\r\n","<html>Cookie required</html>".getBytes());return;}
         int offset=0;if(headers.containsKey("range")){offset=Integer.parseInt(headers.get("range").replace("bytes=","").replace("-",""));rangeSeen=true;}
+        lastRange=offset;
+        if(offset>=pdf.length){respond(out,416,"Content-Range: bytes */"+pdf.length+"\r\n",new byte[0]);return;}
         String head="HTTP/1.1 "+(offset>0?"206 Partial Content":"200 OK")+"\r\nContent-Type: application/pdf\r\nETag: \"fixture-v1\"\r\nContent-Length: "+(pdf.length-offset)+"\r\nConnection: close\r\n";
         if(offset>0)head+="Content-Range: bytes "+offset+"-"+(pdf.length-1)+"/"+pdf.length+"\r\n";
         out.write((head+"\r\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();

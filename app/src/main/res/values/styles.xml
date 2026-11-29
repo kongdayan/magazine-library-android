@@ -1,12 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="DialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/dialog_accent</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogActionButton</item>
+        <item name="android:colorBackground">@color/card</item>
+        <item name="android:colorBackgroundFloating">@color/card</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:windowBackground">@color/card</item>
+        <item name="android:windowMinWidthMajor">80%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+    </style>
+    <style name="DialogActionButton" parent="android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/dialog_action_text</item>
+    </style>
+    <style name="DialogThemeBlue" parent="DialogTheme">
+        <item name="android:colorAccent">@color/dialog_accent_blue</item>
+    </style>
+    <style name="DialogThemeGreen" parent="DialogTheme">
+        <item name="android:colorAccent">@color/dialog_accent_green</item>
+    </style>
+    <style name="DialogThemePurple" parent="DialogTheme">
+        <item name="android:colorAccent">@color/dialog_accent_purple</item>
+    </style>
+    <style name="DialogThemeDanger" parent="DialogTheme">
+        <item name="android:colorAccent">@color/dialog_danger</item>
+    </style>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#14675D</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F7F5EE</item>
-        <item name="android:navigationBarColor">#F7F5EE</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:colorPrimary">@color/bg</item>
+        <item name="android:colorPrimaryDark">@color/bg</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#F7F5EE</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowContentTransitions">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+
+    <style name="PlayerTheme" parent="AppTheme">
+        <item name="android:windowBackground">@color/bg</item>
     </style>
 </resources>

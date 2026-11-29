@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.7.0 — 2026-11-29
+
+Material Design 3 layout, visual hierarchy and immersive interaction refinement across every screen.
+
+### Changed
+
+- **Material 3 tonal shell & motion.** Upgraded dark tonal surface hierarchy and luminous jade primary pills (removing heavy borders from cards, inputs and badges), added subtle top hairline and pill active state on bottom navigation, and switched immersive scroll and chrome transitions to Material 3 emphasized easing without the 400ms reveal lag.
+- **Discover & magazine detail.** Compacted the Discover header (removed redundant subtitle), upgraded search to a docked full-pill search bar, switched cover cards to borderless edge-to-edge covers, elevated the primary PDF download CTA in magazine details, and turned related magazines into a horizontal cover carousel.
+- **Library, Downloads & Settings.** Upgraded Library search to a docked pill bar and Library cards to borderless edge-to-edge covers; added semantic tonal status pills in Downloads; made Settings stats interactive and consolidated Settings rows into clean Material 3 grouped cards with right-aligned value pills.
+- **Reader, About & Storage Cleanup.** Unified tonal surfaces, full-pill page jump indicator, jade progress bar and grouped cards.
+
+## 1.6.0 — 2026-11-10
+
+A visual and interaction pass that brings Magazine Library in line with the other native
+readers in the family, without changing the catalog transport or the download pipeline.
+
+### Changed
+
+- **Dark reading shell.** Near-black neutral surfaces, warm paper text, hairline cards and a
+  jade accent. The launcher icon, dialogs, switches, inputs, About and the unfinished-file
+  cleanup screen all follow the same theme.
+- **Discover.** Compact title/subtitle, a single search row, chip filters, portrait cover
+  cards that scale with the column count, and a slim page bar with previous / page-jump / next.
+- **Library and Downloads.** Card rows with strokes, accent section labels, and a storage-aware
+  Settings header with book, reading and downloaded totals.
+- **Reader.** Tap the page to hide the header, page controls and system bars; a two-pixel
+  progress bar shows the position in the issue. Page backgrounds now match the dark shell.
+- **Manual site verification.** A dedicated card explains the Cloudflare step, keeps the real
+  browser session below it, watches the challenge in the background and continues the
+  interrupted catalog request or download automatically. "I have finished" forces an
+  immediate check; the card can be reopened from a waiting download.
+
+### Added
+
+- Immersive scrolling on Discover, Library, Downloads and Settings: scrolling down collapses
+  the top chrome and bottom navigation, scrolling up restores them.
+- Pull-to-refresh on the Discover list for the current search, category, month and sort.
+- Verification strings in all five UI languages.
+
+### Fixed
+
+- The page bar no longer wraps in longer translations.
+- Dialog and settings text stays readable on the dark surface.
+
 All notable changes to Magazine Library are documented here. The app follows semantic
 versioning: `MAJOR.MINOR.PATCH`, with the Android `versionCode` derived as
 `major * 10000 + minor * 100 + patch` (so 1.4.0 is 10400).

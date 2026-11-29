@@ -47,82 +47,90 @@ public class AboutActivity extends Activity {
         root.setBackgroundColor(Ui.BG);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(root);
         setContentView(scroll);
+        Ui.edgeToEdge(this, scroll);
 
         LinearLayout hero = Ui.col(this);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        Ui.pad(hero, 20, 24);
+        Ui.pad(hero, 20, 20);
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_launcher_foreground);
         icon.setBackground(Ui.bg(Ui.GREEN, Ui.dp(this, 22)));
-        hero.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84)));
+        Ui.clipRounded(icon, 22);
+        hero.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 78)));
         Ui.space(hero, 12);
-        TextView name = Ui.heading(this, getString(R.string.app_name), 24);
+        TextView name = Ui.heading(this, getString(R.string.app_name), 22);
         name.setGravity(Gravity.CENTER);
         hero.addView(name);
-        TextView version = Ui.text(this, getString(R.string.about_version,
-                BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), 12, Ui.MUTED);
-        version.setGravity(Gravity.CENTER);
-        hero.addView(version);
-        Ui.space(hero, 8);
-        TextView tagline = Ui.text(this, getString(R.string.app_tagline), 14, Ui.INK);
+        TextView version = Ui.badge(this, getString(R.string.about_version,
+                BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), Ui.ACCENT);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+        vp.topMargin = Ui.dp(this, 6);
+        hero.addView(version, vp);
+        Ui.space(hero, 10);
+        TextView tagline = Ui.text(this, getString(R.string.app_tagline), 13.5f, Ui.INK);
         tagline.setGravity(Gravity.CENTER);
         hero.addView(tagline);
-        Ui.space(hero, 10);
+        Ui.space(hero, 6);
         TextView build = Ui.text(this, getString(R.string.about_build,
-                BuildConfig.GIT_COMMIT, BuildConfig.BUILD_TIME), 10, Ui.MUTED);
+                BuildConfig.GIT_COMMIT, BuildConfig.BUILD_TIME), 10.5f, Ui.FAINT);
         build.setGravity(Gravity.CENTER);
         hero.addView(build);
         root.addView(hero);
 
         LinearLayout body = Ui.col(this);
-        Ui.pad(body, 16, 0);
+        Ui.pad(body, 14, 0);
         root.addView(body);
 
         section(body, getString(R.string.about_author_section));
         LinearLayout author = Ui.row(this);
-        author.setBackground(Ui.bg(Ui.WHITE, Ui.dp(this, 14)));
+        author.setBackground(Ui.surface(Ui.CARD, Ui.dp(this, 18)));
+        Ui.clipRounded(author, 18);
         Ui.pad(author, 14, 14);
-        TextView monogram = Ui.heading(this, "@", 24);
+        TextView monogram = Ui.heading(this, "@", 22);
         monogram.setGravity(Gravity.CENTER);
-        monogram.setTextColor(Ui.WHITE);
-        monogram.setBackground(Ui.bg(Ui.GREEN, Ui.dp(this, 28)));
-        author.addView(monogram, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        monogram.setTextColor(Ui.ON_ACCENT);
+        monogram.setBackground(Ui.bg(Ui.GREEN, Ui.dp(this, 999)));
+        author.addView(monogram, new LinearLayout.LayoutParams(Ui.dp(this, 50), Ui.dp(this, 50)));
         LinearLayout who = Ui.col(this);
         Ui.pad(who, 14, 0);
-        who.addView(Ui.heading(this, getString(R.string.about_author_name), 17));
+        who.addView(Ui.heading(this, getString(R.string.about_author_name), 16));
         who.addView(Ui.text(this, getString(R.string.about_author_role), 12, Ui.MUTED));
-        TextView bio = Ui.text(this, getString(R.string.about_author_bio), 12, Ui.INK);
-        bio.setLineSpacing(Ui.dp(this, 3), 1f);
+        TextView bio = Ui.text(this, getString(R.string.about_author_bio), 12.5f, Ui.INK);
+        bio.setLineSpacing(Ui.dp(this, 2), 1.15f);
         Ui.pad(bio, 0, 6);
         who.addView(bio);
         author.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(author);
         Ui.space(body, 8);
-        link(body, getString(R.string.about_github_profile), "github.com/kongdayan",
+        LinearLayout authorLinks = groupCard(body);
+        link(authorLinks, getString(R.string.about_github_profile), "github.com/kongdayan",
                 "https://github.com/kongdayan");
 
         section(body, getString(R.string.about_project));
-        link(body, getString(R.string.about_source),
+        LinearLayout projectLinks = groupCard(body);
+        link(projectLinks, getString(R.string.about_source),
                 "github.com/kongdayan/magazine-library-android",
                 "https://github.com/kongdayan/magazine-library-android");
-        link(body, getString(R.string.about_releases), "GitHub Releases", RELEASES_PAGE);
-        link(body, getString(R.string.about_issues),
+        link(projectLinks, getString(R.string.about_releases), "GitHub Releases", RELEASES_PAGE);
+        link(projectLinks, getString(R.string.about_issues),
                 "github.com/kongdayan/magazine-library-android/issues",
                 "https://github.com/kongdayan/magazine-library-android/issues");
-        link(body, getString(R.string.about_license), "MIT",
+        link(projectLinks, getString(R.string.about_license), "MIT",
                 "https://github.com/kongdayan/magazine-library-android/blob/main/LICENSE");
-        link(body, getString(R.string.about_wristbeam), "github.com/kongdayan/wristbeam",
+        link(projectLinks, getString(R.string.about_wristbeam), "github.com/kongdayan/wristbeam",
                 "https://github.com/kongdayan/wristbeam");
 
         section(body, getString(R.string.about_check_updates));
         updateStatus = Ui.text(this, "", 12, Ui.MUTED);
+        Ui.pad(updateStatus, 4, 0);
         body.addView(updateStatus);
         Ui.space(body, 6);
-        Button check = Ui.button(this, getString(R.string.about_check_updates), this::checkUpdates);
+        Button check = Ui.primaryButton(this, getString(R.string.about_check_updates), this::checkUpdates);
         check.setTag("aboutCheckUpdates");
-        body.addView(check);
+        body.addView(check, new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
 
         section(body, getString(R.string.about_privacy_section));
         paragraph(body, getString(R.string.about_privacy));
@@ -134,40 +142,54 @@ public class AboutActivity extends Activity {
         section(body, getString(R.string.about_languages));
         paragraph(body, getString(R.string.about_contribute));
 
-        TextView footer = Ui.text(this, getString(R.string.about_made_by), 11, Ui.MUTED);
+        TextView footer = Ui.text(this, getString(R.string.about_made_by), 11, Ui.FAINT);
         footer.setGravity(Gravity.CENTER);
         Ui.pad(footer, 16, 24);
         body.addView(footer);
     }
 
+    private LinearLayout groupCard(LinearLayout parent) {
+        LinearLayout card = Ui.col(this);
+        card.setBackground(Ui.bg(Ui.CARD, Ui.dp(this, 18)));
+        Ui.clipRounded(card, 18);
+        parent.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        return card;
+    }
+
     private void section(LinearLayout parent, String title) {
         Ui.space(parent, 14);
-        parent.addView(Ui.heading(this, title, 13));
+        parent.addView(Ui.sectionTitle(this, title));
         Ui.space(parent, 6);
     }
 
     private void paragraph(LinearLayout parent, String text) {
-        TextView view = Ui.text(this, text, 13, Ui.MUTED);
-        view.setLineSpacing(Ui.dp(this, 4), 1f);
-        parent.addView(view);
-        Ui.space(parent, 4);
+        LinearLayout card = Ui.card(this);
+        TextView view = Ui.text(this, text, 13, 0xffd5d2cb);
+        view.setLineSpacing(Ui.dp(this, 2), 1.22f);
+        card.addView(view);
+        parent.addView(card);
     }
 
     private void link(LinearLayout parent, String title, String detail, String url) {
+        if (parent.getChildCount() > 0) {
+            LinearLayout div = Ui.col(this);
+            div.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            div.addView(Ui.divider(this));
+            parent.addView(div);
+        }
         LinearLayout row = Ui.row(this);
-        row.setBackground(Ui.bg(Ui.WHITE, Ui.dp(this, 10)));
-        Ui.pad(row, 12, 10);
-        row.setMinimumHeight(Ui.dp(this, 48));
+        row.setBackground(Ui.surface(android.graphics.Color.TRANSPARENT, 0));
+        Ui.pad(row, 14, 11);
+        row.setMinimumHeight(Ui.dp(this, 54));
         LinearLayout labels = Ui.col(this);
-        labels.addView(Ui.heading(this, title, 14));
+        labels.addView(Ui.heading(this, title, 14.5f));
         if (detail != null && !detail.isEmpty()) {
-            labels.addView(Ui.text(this, detail, 11, Ui.MUTED));
+            labels.addView(Ui.text(this, detail, 11.5f, Ui.MUTED));
         }
         row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(Ui.text(this, "›", 18, Ui.MUTED));
+        row.addView(Ui.text(this, "›", 18, Ui.FAINT));
         row.setOnClickListener(v -> open(url));
         parent.addView(row);
-        Ui.space(parent, 4);
     }
 
     private void open(String url) {
@@ -226,7 +248,7 @@ public class AboutActivity extends Activity {
                     return;
                 }
                 if (Versions.isNewer(latest, BuildConfig.VERSION_NAME)) {
-                    new AlertDialog.Builder(this)
+                    Ui.dialog(this)
                             .setTitle(getString(R.string.about_update_available, latest))
                             .setPositiveButton(R.string.about_open_release, (d, w) -> open(target))
                             .setNegativeButton(R.string.action_close, null)

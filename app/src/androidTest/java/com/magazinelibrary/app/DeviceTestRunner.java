@@ -14,21 +14,92 @@ import java.util.concurrent.*;
 
 /** Runs real app components on a physical device. Does not interact with CAPTCHAs. */
 public class DeviceTestRunner extends Instrumentation {
+    @Override public void runOnMainSync(Runnable action) {
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure=new java.util.concurrent.atomic.AtomicReference<>();
+        super.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure.set(error);}});
+        Throwable error=failure.get();
+        if(error instanceof RuntimeException exception)throw exception;
+        if(error instanceof Error assertion)throw assertion;
+        if(error!=null)throw new RuntimeException(error);
+    }
     private Bundle args;private MainActivity activity;private JSONObject report;private String expectedUrl="";
     public void onCreate(Bundle b){super.onCreate(b);args=b;start();}
-    public void onStart(){new Thread(()->{
+    private MainActivity launchStableActivity() throws Exception {
+        Application app=(Application)getTargetContext().getApplicationContext();
+        java.util.concurrent.atomic.AtomicReference<MainActivity> resumed=new java.util.concurrent.atomic.AtomicReference<>();
+        Application.ActivityLifecycleCallbacks callbacks=new Application.ActivityLifecycleCallbacks(){
+            public void onActivityCreated(Activity a,Bundle b){}
+            public void onActivityStarted(Activity a){}
+            public void onActivityResumed(Activity a){if(a instanceof MainActivity main)resumed.set(main);}
+            public void onActivityPaused(Activity a){}
+            public void onActivityStopped(Activity a){}
+            public void onActivitySaveInstanceState(Activity a,Bundle b){}
+            public void onActivityDestroyed(Activity a){}
+        };
+        runOnMainSync(()->app.registerActivityLifecycleCallbacks(callbacks));
+        try {
+            startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            MainActivity last=null;long stable=0,start=SystemClock.uptimeMillis();
+            while(SystemClock.uptimeMillis()-start<8000){
+                MainActivity current=resumed.get();boolean[] ready={false};
+                runOnMainSync(()->ready[0]=current!=null&&!current.isDestroyed()&&current.hasWindowFocus());
+                if(ready[0]){
+                    if(current!=last){last=current;stable=SystemClock.uptimeMillis();}
+                    if(SystemClock.uptimeMillis()-stable>=650)return current;
+                }else{last=null;stable=0;}
+                Thread.sleep(75);
+            }
+            throw new AssertionError("Main Activity did not settle after window/locale configuration");
+        }finally{runOnMainSync(()->app.unregisterActivityLifecycleCallbacks(callbacks));}
+    }
+
+    public void onStart(){if(args.getString("mode", "").startsWith("readerLoading")){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",ReaderLoadingFixture.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"reader-loading-fixture").start();return;}if(args.getString("mode", "").startsWith("replacementFixture")){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",ReplacementProcessFixture.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"replacement-process-fixture").start();return;}if(args.getString("mode", "").startsWith("networkFixture")){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",NetworkProcessFixture.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"network-process-fixture").start();return;}if(args.getString("mode", "").startsWith("storageFixture")){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",StorageProcessFixture.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"storage-process-fixture").start();return;}if(args.getString("mode", "").startsWith("readerFixture")){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",ReaderProcessFixture.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"reader-process-fixture").start();return;}if("uiCheckpoint".equals(args.getString("mode"))||"uiRestore".equals(args.getString("mode"))){new Thread(()->{Bundle result=new Bundle();try{result.putString("report",UiStateCheckpoint.run(getTargetContext(),args).toString());}catch(Exception error){result.putString("error",error.toString());}finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);},"ui-state-checkpoint").start();return;}if("inventory".equals(args.getString("mode"))){new Thread(this::inventoryOnly,"read-only-inventory").start();return;}new Thread(()->{
         Bundle result=new Bundle();try {
             report=new JSONObject();String mode=args.getString("mode","web");
             // Keep label assertions stable regardless of the device language.
-            try{if(Build.VERSION.SDK_INT>=33){android.app.LocaleManager locales=getTargetContext().getSystemService(android.app.LocaleManager.class);if(locales!=null)locales.setApplicationLocales(android.os.LocaleList.forLanguageTags("zh-CN"));}else getTargetContext().getSharedPreferences("settings",0).edit().putString("language","zh-CN").apply();}catch(Exception ignored){}
-            activity=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            if(!"true".equals(args.getString("preserveLanguage","false")))try{if(Build.VERSION.SDK_INT>=33){android.app.LocaleManager locales=getTargetContext().getSystemService(android.app.LocaleManager.class);if(locales!=null)locales.setApplicationLocales(android.os.LocaleList.forLanguageTags(args.getString("language","zh-CN")));}else getTargetContext().getSharedPreferences("settings",0).edit().putString("language",args.getString("language","zh-CN")).apply();}catch(Exception ignored){}
+            activity=launchStableActivity();
             waitForIdleSync();report.put("mode",mode);
-            switch(mode){case "catalog","catalogDownload"->catalog();case "history"->history();case "tapProbe12"->tapProbe12();case "ui12"->ui12();case "restoreProgress"->restoreProgress();case "liveRevision"->liveRevision();case "correct"->correct();case "revision"->revision();case "layout"->layout();case "inspect"->inspect();case "web"->web();case "download"->download();case "toolbar"->toolbar();case "vk"->vk();case "local"->local();case "reader"->reader();case "folder"->folder();case "saf"->saf();case "fixture"->fixture();case "transfers"->transfers();case "finish"->cleanupAndVerify();default->throw new Exception("Unknown test mode");}
+            switch(mode){case "downloadDetails"->new DownloadDetailsJourney(this,activity,args,report).run();case "cleanupJourney"->new StorageCleanupJourney(this,activity,args,report).run();case "coverLifecycle"->new CoverLifecycleJourney(this,activity,args,report).run();case "catalogAnchor"->{CatalogAnchorJourney journey=new CatalogAnchorJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "coverPipeline"->new CoverPipelineJourney(this,activity,args,report).run();case "readerResources"->new ReaderResourceJourney(this,activity,args,report).run();case "loadingJourney"->new ReaderLoadingJourney(this,activity,args,report).run();case "coverProbe"->coverProbe();case "fileRecovery"->{FileRecoveryJourney journey=new FileRecoveryJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "missingPdf"->new MissingPdfJourney(this,activity,args,report).run();case "catalogRecovery"->{CatalogRecoveryJourney journey=new CatalogRecoveryJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "storageRecovery"->{StorageRecoveryJourney journey=new StorageRecoveryJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "readerTalkback"->new TalkBackJourney(this,activity,report).runReader();case "readerPosition"->new ReaderPositionJourney(this,activity,args,report).run();case "libraryLarge"->{LargeLibraryJourney journey=new LargeLibraryJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "readerAdaptive"->new ReaderAdaptiveJourney(this,activity,args,report).run();case "talkback"->new TalkBackJourney(this,activity,report).run();case "discoverAdaptive"->new DiscoverAdaptiveJourney(this,activity,args,report).run();case "formsDownloads"->new FormDownloadJourney(this,activity,args,report).run();case "inputRecovery"->new InputRecoveryJourney(this,activity,args,report).run();case "librarySettings"->{LibrarySettingsJourney journey=new LibrarySettingsJourney(this,activity,args,report);try{journey.run();}finally{activity=journey.activity();}}case "ux"->new UxJourney(this,activity,args,report).run();case "responses"->responses();case "catalog","catalogDownload"->catalog();case "history"->history();case "tapProbe12"->tapProbe12();case "ui12"->ui12();case "restoreProgress"->restoreProgress();case "liveRevision"->liveRevision();case "correct"->correct();case "revision"->revision();case "layout"->layout();case "inspect"->inspect();case "web"->web();case "download"->download();case "toolbar"->toolbar();case "vk"->vk();case "local"->local();case "reader"->reader();case "folder"->folder();case "saf"->saf();case "fixture"->fixture();case "transfers"->transfers();case "finish"->cleanupAndVerify();default->throw new Exception("Unknown test mode");}
             report.put("success",true);if(!mode.equals("reader"))capture(activity,"verification-"+mode+".png");
         }catch(Throwable e){try{report.put("success",false);report.put("error",e.toString());}catch(Exception ignored){}result.putString("error",e.toString());}
         try{if(!report.optBoolean("success"))capture(activity,"verification-failed.png");File f=new File(getTargetContext().getExternalFilesDir(null),"verification-"+args.getString("mode","web")+".json");try(FileWriter w=new FileWriter(f)){w.write(report.toString(2));}result.putString("report",report.toString());}catch(Exception e){result.putString("saveError",e.toString());}
         finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);
     },"device-verification").start();}
+
+    /** No Activity launch, locale change, navigation or record recovery during preflight. */
+    private void inventoryOnly(){
+        Bundle result=new Bundle();JSONObject snapshot=new JSONObject();
+        try{
+            Context context=getTargetContext();Store store=Store.get(context);JSONArray records=new JSONArray(),files=new JSONArray();
+            java.util.TreeMap<String,Integer> states=new java.util.TreeMap<>();
+            try(android.database.Cursor cursor=store.getReadableDatabase().query("items",null,null,null,null,null,"id")){
+                java.util.ArrayList<String> columns=new java.util.ArrayList<>(java.util.Arrays.asList(cursor.getColumnNames()));java.util.Collections.sort(columns);
+                while(cursor.moveToNext()){
+                    JSONObject row=new JSONObject();for(String column:columns){int index=cursor.getColumnIndexOrThrow(column);Object value=switch(cursor.getType(index)){case android.database.Cursor.FIELD_TYPE_NULL->JSONObject.NULL;case android.database.Cursor.FIELD_TYPE_INTEGER->cursor.getLong(index);case android.database.Cursor.FIELD_TYPE_FLOAT->cursor.getDouble(index);case android.database.Cursor.FIELD_TYPE_BLOB->android.util.Base64.encodeToString(cursor.getBlob(index),android.util.Base64.NO_WRAP);default->cursor.getString(index);};row.put(column,value);}
+                    JSONObject fields=new JSONObject();for(String column:columns)fields.put(column,digest(String.valueOf(row.get(column)).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    records.put(new JSONObject().put("id",row.getLong("id")).put("sha256",digest(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).put("fields",fields));
+                    String status=row.optString("status");states.merge(status,1,Integer::sum);
+                    if("ready".equals(status)){
+                        JSONObject file=new JSONObject().put("id",row.getLong("id"));
+                        try(InputStream in=context.getContentResolver().openInputStream(Uri.parse(row.getString("uri")))){
+                            if(in==null)throw new IOException("No PDF stream");java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");byte[] buffer=new byte[65536];long bytes=0;int n;while((n=in.read(buffer))!=-1){hash.update(buffer,0,n);bytes+=n;}file.put("bytes",bytes).put("sha256",hex(hash.digest()));
+                        }catch(Exception error){file.put("readErrorType",error.getClass().getSimpleName());}
+                        files.put(file);
+                    }
+                }
+            }
+            JSONObject preferences=new JSONObject();java.util.TreeMap<String,?> values=new java.util.TreeMap<>(context.getSharedPreferences("settings",0).getAll());
+            for(java.util.Map.Entry<String,?> entry:values.entrySet()){Object value=entry.getValue();if(value instanceof java.util.Set<?> set)value=new JSONArray(new java.util.ArrayList<>(new java.util.TreeSet<>(set.stream().map(Object::toString).collect(java.util.stream.Collectors.toList()))));preferences.put(entry.getKey(),digest((entry.getValue().getClass().getSimpleName()+":"+value).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+            android.content.pm.PackageInfo info=context.getPackageManager().getPackageInfo(context.getPackageName(),android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            JSONArray services=new JSONArray();for(ActivityManager.RunningServiceInfo service:context.getSystemService(ActivityManager.class).getRunningServices(100))if(context.getPackageName().equals(service.service.getPackageName()))services.put(new JSONObject().put("class",service.service.getClassName()).put("foreground",service.foreground));
+            snapshot.put("mode","inventory").put("schemaVersion",store.getReadableDatabase().getVersion()).put("installedVersion",info.versionName).put("installedVersionCode",info.getLongVersionCode()).put("signerSha256",digest(info.signingInfo.getApkContentsSigners()[0].toByteArray())).put("recordCount",records.length()).put("recordDigests",records).put("recordsSha256",digest(records.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).put("states",new JSONObject(states)).put("pdfs",files).put("preferenceDigests",preferences).put("ownServices",services).put("noActivityLaunched",true).put("success",true);
+        }catch(Throwable error){try{snapshot.put("success",false).put("error",error.toString());}catch(Exception ignored){}result.putString("error",error.toString());}
+        try{File directory=getTargetContext().getExternalFilesDir(null);if(directory==null)throw new IOException("No external app directory");String id=args.getString("inventoryId","snapshot").replaceAll("[^A-Za-z0-9-]","");File file=new File(directory,"inventory-"+id+".json");if(file.exists())throw new IOException("Inventory output already exists");try(FileWriter out=new FileWriter(file)){out.write(snapshot.toString(2));}result.putString("report",snapshot.toString());result.putString("file",file.getName());}catch(Exception error){result.putString("error",error.toString());}
+        finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);
+    }
+    private String digest(byte[] bytes)throws Exception{return hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));}
+    private String hex(byte[] bytes){StringBuilder value=new StringBuilder();for(byte b:bytes)value.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return value.toString();}
     private JSONObject pdfPoint()throws Exception {
         for(int n=0;n<30;n++){
             js("(()=>{let a=Array.from(document.querySelectorAll('a')).find(a=>a.innerText.includes('.pdf'));if(a)a.scrollIntoView({block:'center',behavior:'instant'});})()");Thread.sleep(300);
@@ -56,11 +127,59 @@ public class DeviceTestRunner extends Instrumentation {
     private void pressDialog(String text)throws Exception {if(pressNativeDialog(text))return;android.view.accessibility.AccessibilityNodeInfo found=null;for(int n=0;n<20;n++){found=node(getUiAutomation().getRootInActiveWindow(),new String[]{text});if(found!=null)break;Thread.sleep(100);}if(found==null||!"com.magazinelibrary.app".contentEquals(found.getPackageName()))throw new Exception("App dialog control not found: "+text);if(!found.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){android.graphics.Rect bounds=new android.graphics.Rect();found.getBoundsInScreen(bounds);if(bounds.isEmpty())throw new Exception("Dialog control has no bounds: "+text);long time=SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(time,time,MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0);sendPointerSync(down);down.recycle();Thread.sleep(60);MotionEvent up=MotionEvent.obtain(time,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0);sendPointerSync(up);up.recycle();}Thread.sleep(300);}
     private void libraryFilter(String query)throws Exception {java.lang.reflect.Field field=MainActivity.class.getDeclaredField("libraryQuery");field.setAccessible(true);runOnMainSync(()->{try{field.set(activity,query);activity.showTab("library");}catch(Exception e){throw new RuntimeException(e);}});}
     private JSONObject catalogPage(String fragment,boolean detail)throws Exception {
-        JSONObject[] result={null};for(int n=0;n<75;n++){runOnMainSync(()->{JSONObject current=activity.testCatalog().snapshot();TextView state=(TextView)tagged(activity.getWindow().getDecorView(),"catalogStatus");if(current!=null&&current.optString("url").contains(fragment)&&current.optBoolean("detail")==detail&&!state.getText().toString().contains("正在加载"))result[0]=current;});if(result[0]!=null)return result[0];if(visibleText().contains("网站需要验证"))throw new Exception("Website requests manual verification; not automated");Thread.sleep(500);}throw new Exception("Native catalog not ready: "+fragment+" state="+visibleText());
+        JSONObject[] result={null};for(int n=0;n<75;n++){runOnMainSync(()->{JSONObject current=activity.testCatalog().snapshot();TextView state=(TextView)tagged(activity.getWindow().getDecorView(),"catalogStatus");if(current!=null&&current.optString("url").contains(fragment)&&current.optBoolean("detail")==detail&&!state.getText().toString().contains("正在加载"))result[0]=current;});if(result[0]!=null)return result[0];if(visibleText().contains("网站需要验证"))throw new Exception("Website requests manual verification; not automated");Thread.sleep(500);}report.put("catalogTimeoutDom",new JSONObject((String)new JSONTokener(js("JSON.stringify({host:location.hostname,path:location.pathname,ready:document.readyState,title:document.title,articles:document.querySelectorAll('article').length,detail:!!document.querySelector('article h1.entry-title'),challenge:!!document.querySelector('#challenge-running,#challenge-stage,.cf-challenge')})")).nextValue()));throw new Exception("Native catalog not ready: "+fragment+" state="+visibleText());
     }
     private void catalogSearch(String text){runOnMainSync(()->{activity.showBrowser(false);((EditText)tagged(activity.getWindow().getDecorView(),"catalogSearch")).setText(text);tagged(activity.getWindow().getDecorView(),"catalogSubmit").performClick();});}
     private android.view.accessibility.AccessibilityNodeInfo editable(android.view.accessibility.AccessibilityNodeInfo node){if(node==null)return null;if(node.isEditable()&&node.getHintText()!=null&&(node.getHintText().toString().startsWith("查找")||node.getHintText().toString().contains("页码")))return node;for(int n=0;n<node.getChildCount();n++){android.view.accessibility.AccessibilityNodeInfo found=editable(node.getChild(n));if(found!=null)return found;}return null;}
     private void typeDialog(String text)throws Exception {boolean[] typed={false};runOnMainSync(()->{AlertDialog dialog=activity.testCatalog().dialog();if(dialog!=null){EditText input=nativeEditor(dialog.getWindow().getDecorView());if(input!=null){input.setText(text);typed[0]=true;}}});if(typed[0]){Thread.sleep(200);return;}android.view.accessibility.AccessibilityNodeInfo input=null;for(int n=0;n<30;n++){input=editable(getUiAutomation().getRootInActiveWindow());if(input!=null)break;Thread.sleep(100);}if(input==null)throw new Exception("Dialog input missing");Bundle args=new Bundle();args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text);if(!input.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args))throw new Exception("Dialog text input failed");Thread.sleep(200);}
+    private JSONObject responsePage(String url,boolean detail)throws Exception {
+        for(int n=0;n<100;n++){
+            JSONObject[] page={null};boolean[] challenge={false};
+            runOnMainSync(()->{try{
+                NativeCatalog catalog=activity.testCatalog();JSONObject data=catalog.snapshot();
+                java.lang.reflect.Field loading=NativeCatalog.class.getDeclaredField("loading");loading.setAccessible(true);
+                java.lang.reflect.Field verifying=NativeCatalog.class.getDeclaredField("challengeActive");verifying.setAccessible(true);challenge[0]=verifying.getBoolean(catalog);
+                if(data!=null&&url.equals(data.optString("url"))&&data.optBoolean("detail")==detail&&!loading.getBoolean(catalog))page[0]=data;
+            }catch(Exception e){throw new RuntimeException(e);}});
+            if(challenge[0])throw new Exception("Manual website verification requested; not automated");
+            if(page[0]!=null)return page[0];Thread.sleep(500);
+        }throw new Exception("Live response unavailable: "+url);
+    }
+    private void coverProbe()throws Exception {
+        android.content.SharedPreferences settings=activity.getSharedPreferences("settings",0);java.util.Map<String,?> before=settings.getAll();
+        try {
+            runOnMainSync(()->activity.testCatalog().load(MainActivity.HOME));responsePage(MainActivity.HOME,false);
+            catalogSearch("Home Networking");JSONObject page=responsePage("https://magazinelib.com/?s=Home+Networking",false);
+            JSONArray items=page.getJSONArray("items");report.put("processId",android.os.Process.myPid());report.put("searchItems",items);long start=SystemClock.uptimeMillis();int[] loaded={0};
+            while(SystemClock.uptimeMillis()-start<18000){runOnMainSync(()->{loaded[0]=0;for(int n=0;n<items.length();n++){View card=tagged(activity.testCatalog().view,"catalogItem:"+items.optJSONObject(n).optString("url"));if(card instanceof android.view.ViewGroup group){View cover=group.getChildAt(0);if(cover instanceof android.view.ViewGroup container)cover=container.getChildAt(0);if(cover instanceof ImageView image&&image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable&&image.getAlpha()>.99f&&image.getImageAlpha()==255)loaded[0]++;}}});if(loaded[0]>=items.length())break;Thread.sleep(250);}
+            report.put("nativeLoadedCovers",loaded[0]);report.put("waitMs",SystemClock.uptimeMillis()-start);
+            report.put("browserImageJobs",new JSONArray((String)new JSONTokener(js("JSON.stringify(Object.entries(window.__mlCoverBatch?.jobs||window.__mlCovers||{}).map(([url,job])=>({url,state:job.state})))")).nextValue()));
+            report.put("documentImageAttributes",new JSONArray((String)new JSONTokener(js("JSON.stringify(Array.from(document.querySelectorAll('.entry-featured-media img')).slice(0,4).map(i=>({src:i.getAttribute('src'),lazy:i.getAttribute('data-src'),srcset:i.getAttribute('srcset'),html:i.outerHTML.slice(0,1800)})))")).nextValue()));
+            capture(activity,"cover-probe.png");
+            if("true".equals(args.getString("requireCovers")))if(loaded[0]<items.length())throw new AssertionError("Selected response covers did not complete");
+        } finally {android.content.SharedPreferences.Editor edit=settings.edit();for(String key:new String[]{"tab","lastUrl","catalogUrl","catalogList","catalogCategory","catalogCategoryTitle","catalogMonth","catalogTerm","catalogSort"}){Object value=before.get(key);if(value==null)edit.remove(key);else if(value instanceof String)edit.putString(key,(String)value);}edit.commit();}
+    }
+    private void responses()throws Exception {
+        android.content.SharedPreferences settings=activity.getSharedPreferences("settings",0);java.util.Map<String,?> before=settings.getAll();
+        try {
+            runOnMainSync(()->activity.testCatalog().load(MainActivity.HOME));responsePage(MainActivity.HOME,false);
+            String document=js("location.href");String query="https://magazinelib.com/?s=Home+Networking";
+            catalogSearch("Home Networking");JSONObject results=responsePage(query,false);report.put("liveSearchCards",results.getJSONArray("items").length());
+            if(results.getJSONArray("items").length()==0)throw new Exception("Live search returned no cards");
+            report.put("liveSearchKeptBrowserDocument",document.equals(js("location.href")));capture(activity,"response-live-search.png");
+            String source=results.getJSONArray("items").getJSONObject(0).getString("url");runOnMainSync(()->activity.testCatalog().load(source));JSONObject detail=responsePage(source,true);
+            report.put("liveDetailPdfLinks",detail.getJSONArray("pdfs").length());report.put("detailUsesRealDocument",source.equals(new JSONTokener(js("location.href")).nextValue()));
+            if(detail.getJSONArray("pdfs").length()==0||!report.optBoolean("detailUsesRealDocument"))throw new Exception("Live detail document or PDF links unavailable");
+            report.put("selectedPdfTitle",detail.getJSONArray("pdfs").getJSONObject(0).optString("title"));capture(activity,"response-live-detail.png");
+            runOnMainSync(()->activity.testCatalog().load(MainActivity.HOME));responsePage(MainActivity.HOME,false);
+            String next=activity.testCatalog().snapshot().optString("next");String bootstrap=js("location.href");
+            runOnMainSync(()->tagged(activity.testCatalog().view,"catalogNext").performClick());JSONObject page=responsePage(next,false);
+            report.put("liveNextPage",page.optInt("page")==2);report.put("livePagingKeptBrowserDocument",bootstrap.equals(js("location.href")));
+            if(!report.optBoolean("liveSearchKeptBrowserDocument")||!report.optBoolean("livePagingKeptBrowserDocument")||!report.optBoolean("liveNextPage"))throw new AssertionError("Live response transport failed");
+        }finally {
+            android.content.SharedPreferences.Editor edit=settings.edit();for(String key:new String[]{"tab","lastUrl","catalogUrl","catalogList","catalogCategory","catalogCategoryTitle","catalogMonth","catalogTerm","catalogSort"}){Object value=before.get(key);if(value==null)edit.remove(key);else if(value instanceof String)edit.putString(key,(String)value);}edit.commit();
+        }
+    }
     private void catalog()throws Exception {
         Store store=Store.get(getTargetContext());java.util.Map<Long,Store.Item> original=new java.util.HashMap<>();for(Store.Item i:store.all())original.put(i.id,i);java.util.ArrayList<Long> owned=new java.util.ArrayList<>();SharedPreferences prefs=activity.getSharedPreferences("settings",0);String tree=prefs.getString("tree","");
         try {
@@ -214,6 +333,9 @@ public class DeviceTestRunner extends Instrumentation {
     }
     private View findType(View v,String name){if(v.getClass().getSimpleName().equals(name))return v;if(v instanceof ViewGroup)for(int n=0;n<((ViewGroup)v).getChildCount();n++){View found=findType(((ViewGroup)v).getChildAt(n),name);if(found!=null)return found;}return null;}
     private void inspect()throws Exception{
+        int orphanViewportCount=0;android.content.SharedPreferences viewportPrefs=getTargetContext().getSharedPreferences("settings",0);android.content.SharedPreferences.Editor viewportCleanup=viewportPrefs.edit();
+        for(String key:viewportPrefs.getAll().keySet())if(key.matches("readerViewport\\.[0-9]+")&&Store.get(getTargetContext()).item(Long.parseLong(key.substring("readerViewport.".length())))==null){orphanViewportCount++;if("true".equals(args.getString("cleanupOrphanViewports","false")))viewportCleanup.remove(key);}
+        if("true".equals(args.getString("cleanupOrphanViewports","false")))viewportCleanup.commit();report.put("orphanViewportCountBeforeCleanup",orphanViewportCount);report.put("orphanViewportCleanupRequested","true".equals(args.getString("cleanupOrphanViewports","false")));
         JSONArray books=new JSONArray();for(Store.Item i:Store.get(getTargetContext()).all()){JSONObject b=new JSONObject();b.put("id",i.id);b.put("title",i.title);b.put("source",i.source);b.put("linkTitle",Names.fromUrl(i.url));b.put("status",i.status);b.put("pages",i.pages);b.put("uri",i.uri);b.put("page",i.page);if(Store.READY.equals(i.status)){b.put("sha256",sha(i));try(android.database.Cursor c=getTargetContext().getContentResolver().query(Uri.parse(i.uri),new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())b.put("fileName",c.getString(0));}}books.put(b);}report.put("books",books);runOnMainSync(()->activity.showTab("library"));
     }
     private String js(String script)throws Exception {CompletableFuture<String> f=new CompletableFuture<>();runOnMainSync(()->activity.testWeb().evaluateJavascript(script,f::complete));return f.get(10,TimeUnit.SECONDS);}

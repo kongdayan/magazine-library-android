@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider android:name="com.magazinelibrary.app.StorageFixtureControl"
+            android:authorities="com.magazinelibrary.app.test.storage.control"
+            android:process=":storage_fixture" android:exported="true" />
+        <provider android:name="com.magazinelibrary.app.SlowStorageProvider"
+            android:authorities="com.magazinelibrary.app.test.storage"
+            android:process=":storage_fixture" android:exported="true"
+            android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
+    </application>
+    <instrumentation android:name="com.magazinelibrary.app.DeviceTestRunner"
+        android:targetPackage="com.magazinelibrary.app" />
+    <!-- A separate test process can edit the ordinary app without instrumenting its PID. -->
+    <instrumentation android:name="com.magazinelibrary.app.ExternalUiRunner"
+        android:targetPackage="com.magazinelibrary.app.test" />
+</manifest>

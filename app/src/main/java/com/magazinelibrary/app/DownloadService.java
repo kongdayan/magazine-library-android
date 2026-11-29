@@ -94,6 +94,8 @@ public class DownloadService extends Service {
                     ContentValues values = new ContentValues();
                     values.put("error", e.getMessage());
                     store.update(item.id, values);
+                } catch (Files.SaveFailure e) {
+                    store.status(item.id, Store.SAVE_FAILED, e.getMessage());
                 } catch (Exception e) {
                     store.status(item.id, Store.FAILED,
                             e.getMessage() == null ? T.s(R.string.error_download_failed) : e.getMessage());
@@ -225,8 +227,16 @@ public class DownloadService extends Service {
         store.status(item.id, Store.RUNNING, "");
         changed(this);
         File part = Files.part(this, item.id);
+        boolean complete = item.total > 0 && part.length() == item.total;
+        if (complete) {
+            int pages = 0;
+            try {pages = Files.validate(part);} catch (IOException ignored) {
+                // A corrupt full-length response must be downloaded afresh, never published.
+            }
+            if (pages > 0) {publish(item, part, pages);return;}
+        }
         long offset = part.exists() ? part.length() : 0;
-        if (item.etag.isEmpty()) offset = 0;
+        if (complete || item.etag.isEmpty()) offset = 0;
         HttpURLConnection connection = open(item, offset);
         try {
             boolean append = offset > 0 && connection.getResponseCode() == 206;
@@ -243,6 +253,7 @@ public class DownloadService extends Service {
             meta.put("etag", etag == null ? "" : etag);
             meta.put("total", total);
             meta.put("done", offset);
+            meta.put("pages", 0);
             store.update(item.id, meta);
             long done = offset, last = 0;
             try (InputStream in = connection.getInputStream();
@@ -264,30 +275,50 @@ public class DownloadService extends Service {
             progress(item, done, total);
             if (total >= 0 && done != total) throw new IOException(T.s(R.string.error_incomplete));
             int pages = Files.validate(part);
-            Files.makeCover(this, item.id, part);
-            check(item.id);
-            Uri uri = Files.publish(this, item, part);
-            ContentValues values = new ContentValues();
-            values.put("uri", uri.toString());
-            values.put("pages", pages);
-            values.put("done", done);
-            values.put("total", done);
-            values.put("status", Store.READY);
-            values.put("error", "");
-            try {
-                synchronized (store) {
-                    check(item.id);
-                    store.update(item.id, values);
-                }
-            } catch (Pause canceled) {
-                Files.deleteOutput(this, uri);
-                throw canceled;
-            }
-            part.delete();
+            publish(item, part, pages);
         } finally {
             connection.disconnect();
             active = null;
         }
+    }
+
+    private void publish(Store.Item item, File part, int pages) throws Exception {
+        check(item.id);
+        ContentValues local = new ContentValues();
+        local.put("done", part.length());local.put("total", part.length());local.put("pages", pages);
+        store.update(item.id, local);changed(this, item.id);
+        Files.makeCover(this, item.id, part);
+        check(item.id);
+        Uri uri = Files.publish(this, item, part);
+        ContentValues values = new ContentValues();
+        values.put("uri", uri.toString());
+        values.put("pages", pages);
+        values.put("done", part.length());
+        values.put("total", part.length());
+        values.put("status", Store.READY);
+        values.put("error", "");
+        long target;
+        try {
+            synchronized (store) {
+                check(item.id);
+                target = store.publish(item.id, values);
+                if (target < 0) throw new IOException(getString(R.string.recovery_changed));
+            }
+        } catch (Exception canceled) {
+            PendingSave.discard(this,item);
+            throw canceled;
+        }
+        PendingSave.committed(this,item.id,uri);
+        if (target != item.id) {
+            File cover = Files.cover(this, target);cover.delete();
+            try {java.nio.file.Files.copy(Files.cover(this, item.id).toPath(), cover.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            catch (IOException ignored) {cover.delete();}
+            FileRecovery.releaseUnused(this, item.replacesUri);
+            sendBroadcast(new Intent(EVENT).setPackage(getPackageName())
+                    .putExtra("id", target).putExtra("metadataChanged", true));
+        }
+        part.delete();
     }
 
     private void progress(Store.Item item, long done, long total) {
@@ -297,7 +328,7 @@ public class DownloadService extends Service {
         store.update(item.id, values);
         getSystemService(NotificationManager.class).notify(
                 NOTIFICATION_ID, notification(item.title, done, total));
-        changed(this);
+        changed(this, item.id);
     }
 
     private Notification notification(String title, long done, long total) {

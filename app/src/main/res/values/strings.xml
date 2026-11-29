@@ -8,6 +8,15 @@
     <string name="nav_library">Library</string>
     <string name="nav_downloads">Downloads</string>
     <string name="nav_settings">Settings</string>
+    <string name="header_library_detail">Offline PDFs, covers and reading progress</string>
+    <string name="header_downloads_detail">Background downloads with resume</string>
+    <string name="header_settings_detail">Reading, downloads and appearance</string>
+    <string name="settings_stats_books">In library</string>
+    <string name="settings_stats_reading">In progress</string>
+    <string name="settings_stats_size">Downloaded</string>
+    <string name="settings_stats_hint">Everything stays on this device</string>
+    <string name="pull_to_refresh">Pull to refresh</string>
+    <string name="release_to_refresh">Release to refresh</string>
 
     <!-- Shared actions -->
     <string name="action_cancel">Cancel</string>
@@ -22,6 +31,7 @@
 
     <!-- Discover / catalog -->
     <string name="catalog_title">Discover</string>
+    <string name="catalog_subtitle">New issues, categories and monthly archives</string>
     <string name="catalog_web">Website</string>
     <string name="catalog_search_hint">Search magazines</string>
     <string name="catalog_search">Search</string>
@@ -42,6 +52,7 @@
     <string name="catalog_previous">Previous</string>
     <string name="catalog_next">Next</string>
     <string name="catalog_page_number">Page %1$d</string>
+    <string name="catalog_page_bar">Page %1$d · jump</string>
     <string name="catalog_back_results">‹ Back to results</string>
     <string name="catalog_detail">Magazine details</string>
     <string name="catalog_published">Published %1$s</string>
@@ -218,6 +229,17 @@
     <string name="settings_web_loading_hide">Hidden</string>
 
     <!-- In-app browser -->
+    <string name="verify_title">Website verification needed</string>
+    <string name="verify_title_done">Verification complete</string>
+    <string name="verify_message">The site asks for a human confirmation. Finish the Cloudflare check below. The app keeps this session, then continues automatically.</string>
+    <string name="verify_status_waiting">Waiting for the challenge to clear…</string>
+    <string name="verify_status_still">The challenge is still active. Complete it above, then try again.</string>
+    <string name="verify_status_done">Verified. Continuing…</string>
+    <string name="verify_status_timeout">Still not through. Reload the page and complete the challenge again.</string>
+    <string name="verify_done_action">I have finished</string>
+    <string name="verify_reload">Reload</string>
+    <string name="verify_toast_done">Verification complete; continuing</string>
+    <string name="verify_toast_download">Verification complete; download resumed</string>
     <string name="browser_return_native">Back to native</string>
     <string name="browser_verify_hint">Complete the site verification on this page</string>
     <string name="browser_wait_hint">Waiting for the download page; when a preview appears, tap Download</string>
@@ -232,22 +254,19 @@
     <string name="reader_previous">Previous</string>
     <string name="reader_next">Next</string>
     <string name="reader_mode">Reading mode</string>
-    <string name="reader_mode_single">Single page · swipe to turn</string>
-    <string name="reader_mode_continuous">Continuous · scroll vertically</string>
     <string name="reader_continuous">Continuous scroll</string>
     <string name="reader_single">Single page</string>
-    <string name="reader_page_label">%1$d / %2$d · tap to jump</string>
     <string name="reader_page_loading">%1$d / %2$d · loading</string>
     <string name="reader_opening">Opening…</string>
+    <string name="reader_preparing">Preparing PDF…</string>
     <string name="reader_page_prompt">Go to page (1–%1$d)</string>
     <string name="reader_go">Go</string>
     <string name="reader_page_accessibility">Page number, tap to jump</string>
-    <string name="reader_page_unavailable">This page cannot be displayed; try the next one</string>
     <string name="reader_page_loading_short">loading</string>
     <string name="reader_page_failed_short">unavailable</string>
     <string name="reader_page_placeholder">Page %1$d · %2$s</string>
     <string name="reader_open_failed_title">Cannot open PDF</string>
-    <string name="reader_open_failed">The file may have moved, be damaged or password-protected, or the folder permission may have expired. Download or import it again.</string>
+    <string name="reader_open_failed">The file may have moved, be damaged or password-protected, or folder access may have expired. Check the file and folder access, or download it again.</string>
 
     <!-- About and author -->
     <string name="about_title">About</string>
@@ -310,7 +329,6 @@
     <string name="error_not_pdf">The response is not a PDF. Complete verification in the browser and retry.</string>
     <string name="error_pdf_no_pages">The PDF has no readable pages</string>
     <string name="error_pdf_unreadable">The PDF cannot be read; it may be damaged or password-protected</string>
-    <string name="error_save_failed">Save failed. Check the folder permission and free space.</string>
     <string name="error_create_file">Could not create the file. Choose the download folder again.</string>
     <string name="error_folder_readonly">The folder is not writable</string>
     <string name="error_file_missing">The file no longer exists or cannot be deleted</string>
@@ -320,4 +338,74 @@
     <string name="error_rename_failed">Could not rename the file. Check the folder permission.</string>
     <string name="error_delete_output">Could not clean up the unfinished output file</string>
     <string name="error_read_closed">The reader was closed</string>
+    <string name="catalog_error_title">Unable to load magazines</string>
+    <string name="catalog_error_detail">Check your connection and try again. Your library is still available offline.</string>
+    <string name="catalog_cached_error">Could not refresh. Your previous results are still shown.</string>
+    <string name="library_search_hint">Search downloaded magazines</string>
+    <string name="library_clear_search">Clear search</string>
+    <string name="library_no_results">No downloaded magazines match. Try another title or clear the search.</string>
+    <string name="library_results_count">%1$d of %2$d issues</string>
+    <string name="library_columns_max">Up to %1$d columns</string>
+    <string name="library_name_required">Enter a magazine or group name</string>
+    <string name="action_saving">Saving…</string>
+    <string name="library_saved">Library updated</string>
+    <string name="downloads_no_unfinished">No unfinished downloads</string>
+    <string name="downloads_show_all_hint">Show all records to see your completed downloads.</string>
+    <string name="catalog_filter_settings">Filters and sort</string>
+    <string name="catalog_active_filters">%1$d active</string>
+    <string name="catalog_reset_filters">Reset filters</string>
+    <string name="catalog_filter_empty">No matches. Try another term.</string>
+    <string name="reader_page_counter">%1$d / %2$d</string>
+    <string name="reader_page_position">Page %1$d of %2$d. Go to page</string>
+    <string name="reader_pdf_page">PDF page %1$d of %2$d</string>
+    <string name="reader_mode_selected">Reading mode: %1$s. Change mode</string>
+    <string name="reader_jump_title">Go to page</string>
+    <string name="reader_page_invalid">Enter a page from 1 to %1$d.</string>
+    <string name="reader_page_retry">This page could not be displayed. Try again or choose another page.</string>
+    <string name="downloads_state_save_failed">Awaiting save</string>
+    <string name="downloads_retry_save">Retry saving</string>
+    <string name="downloads_choose_save_folder">Choose folder</string>
+    <string name="downloads_save_default">Save to default Downloads</string>
+    <string name="downloads_save_pending_note">The PDF is downloaded. Choose a writable folder or check free space, then save again without downloading it.</string>
+    <string name="downloads_saving">Saving</string>
+    <string name="recovery_explanation">This PDF may have moved, been deleted, or become unreadable. Your book title, collection and reading progress are still saved.</string>
+    <string name="recovery_select">Choose the PDF again</string>
+    <string name="recovery_source">Download from original page</string>
+    <string name="recovery_picker_unavailable">A PDF picker is unavailable on this device. You can retry or use the original page.</string>
+    <string name="recovery_file_invalid">This file could not be read as a PDF, or access could not be kept. Choose another file. Your original book is unchanged.</string>
+    <string name="recovery_changed">The book changed while recovery was in progress. Reopen it to check the current file.</string>
+    <string name="recovery_context">Recovering: %1$s</string>
+    <string name="recovery_confirm_title">Restore this book?</string>
+    <string name="recovery_confirm_message">Use “%1$s” to restore “%2$s”? The book title, collection and reading progress will be kept. The file is replaced only after a successful download.</string>
+    <string name="recovery_confirm">Restore book</string>
+    <string name="catalog_cover_loading">Loading cover</string>
+    <string name="catalog_cover_loading_desc">%1$s. Cover loading</string>
+    <string name="catalog_cover_retry">Retry cover: %1$s</string>
+    <string name="catalog_cover_missing">No cover available: %1$s</string>
+
+    <!-- Interrupted output management -->
+    <string name="cleanup_title">Unfinished files</string>
+    <string name="cleanup_settings_hint">Review files from interrupted saves</string>
+    <string name="cleanup_count">Files to clean: %1$d</string>
+    <string name="cleanup_empty">No files need cleaning</string>
+    <string name="cleanup_empty_note">Files left by interrupted saves appear here.</string>
+    <string name="cleanup_loading">Checking files…</string>
+    <string name="cleanup_working">Cleaning…</string>
+    <string name="cleanup_locked">Access to the original folder is needed</string>
+    <string name="cleanup_available">Ready to clean</string>
+    <string name="cleanup_in_library">Used by your library; the file will be kept</string>
+    <string name="cleanup_unknown">Check this file in its original folder</string>
+    <string name="cleanup_authorize">Allow access and clean</string>
+    <string name="cleanup_remove">Clean file</string>
+    <string name="cleanup_forget">Remove cleanup record</string>
+    <string name="cleanup_forget_message">The file will remain in its original folder. You can check it there manually.</string>
+    <string name="cleanup_preserved">File kept; cleanup record removed</string>
+    <string name="cleanup_removed">Unfinished file cleaned</string>
+    <string name="cleanup_wrong_folder">Choose the original folder for this file</string>
+    <string name="cleanup_unavailable">Save information is unavailable. Try again.</string>
+    <string name="cleanup_failed">Could not clean the file. Check folder access and try again.</string>
+    <string name="cleanup_no_picker">No folder picker is available on this device.</string>
+    <string name="cleanup_more_for">More actions for %1$s</string>
+    <string name="cleanup_action_for">%1$s: %2$s</string>
+    <string name="recovery_checking">Checking the selected PDF…</string>
 </resources>

@@ -10,4 +10,6 @@ public class NamesTest {
     @Test public void downloadTitleUsesClickedAnchor(){assertEquals("Home Networking For Beginners - Autumn 2026",Names.clickedTitle("Home Networking For Beginners - Autumn 2026.pdf","https://cdn.example.com/file.pdf","China Report - October 2026"));}
     @Test public void redirectPagesAreNotChallenges(){assertFalse(Names.challenge("<title>VK</title><a>Download</a>"));assertTrue(Names.challenge("<title>Just a moment...</title><script src='/cdn-cgi/challenge-platform/cf-chl-1'></script>"));}
     @Test public void realWebsiteEndpoint(){String u="https://magazinelib.com/login/admin-ajax.php?action=vkpd_file&id=684285&file=Journal+of+The+Air+Force+Historical+Foundation+-+Spring+2026.pdf";assertTrue(Names.downloadUrl(u));assertEquals("Journal of The Air Force Historical Foundation - Spring 2026",Names.fromUrl(u));}
+    @Test public void explicitEditsRequireAName(){for(String value:new String[]{"", "  ", ".pdf", "../", "\\/:*?\"<>|"})assertEquals("",Names.editedTitle(value));}
+    @Test public void explicitEditsKeepLocalizedTitles(){assertEquals("旅行 – 2026年10月",Names.editedTitle(" 旅行 – 2026年10月.pdf "));assertEquals("Field Notes",Names.editedTitle("Field_Notes.pdf"));}
 }

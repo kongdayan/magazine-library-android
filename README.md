@@ -25,7 +25,11 @@ with saved progress. No account, no ads, no analytics, no cloud.
 
 - **Discover without the web clutter.** Search, categories, publication month, covers, details,
   same-series lookup, per-page sorting and pagination, all rendered with native views. Only the
-  page you open is requested.
+  page you open is requested. Pull to refresh, and scroll down to let the chrome and bottom
+  navigation step aside.
+- **A dark, quiet shell.** Near-black surfaces, warm paper text, jade accents, portrait cover
+  cards and dark dialogs — the same visual family as the other native readers, with a slim
+  previous / jump / next bar instead of a heavy toolbar.
 - **Downloads that survive the site.** The downloader keeps the browser session per host,
   follows the site's file-preparation step, resumes when the server allows it and validates the
   PDF before saving it to Downloads or a folder you choose.

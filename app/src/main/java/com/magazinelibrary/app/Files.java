@@ -24,6 +24,10 @@ import java.io.OutputStream;
 final class Files {
     private Files() {}
 
+    static final class SaveFailure extends IOException {
+        SaveFailure(Exception cause) {super(T.s(R.string.downloads_save_pending_note), cause);}
+    }
+
     static File part(Context c, long id) {
         File d = new File(c.getFilesDir(), "transfers");
         d.mkdirs();
@@ -57,28 +61,18 @@ final class Files {
         Uri uri = null;
         try {
             ContentResolver resolver = c.getContentResolver();
-            if (!item.tree.isEmpty()) {
-                Uri tree = Uri.parse(item.tree);
-                Uri parent = DocumentsContract.buildDocumentUriUsingTree(
-                        tree, DocumentsContract.getTreeDocumentId(tree));
-                uri = DocumentsContract.createDocument(
-                        resolver, parent, "application/pdf", Names.fileName(item.title));
-            } else {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, Names.fileName(item.title));
-                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-                values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/Magazine Library");
-                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            }
-            if (uri == null) throw new IOException(T.s(R.string.error_create_file));
-            try (InputStream in = new FileInputStream(source);
-                 OutputStream out = resolver.openOutputStream(uri, "w")) {
-                if (out == null) throw new IOException(T.s(R.string.error_folder_readonly));
-                byte[] buffer = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            for (int attempt=0;attempt<2;attempt++) {
+                uri = PendingSave.acquire(c,item);
+                try (InputStream in = new FileInputStream(source);
+                     OutputStream out = resolver.openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException(T.s(R.string.error_folder_readonly));
+                    byte[] buffer = new byte[64 * 1024];int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    break;
+                } catch (FileNotFoundException missing) {
+                    if(attempt>0)throw missing;
+                    PendingSave.discard(c,item);
+                }
             }
             if (item.tree.isEmpty()) {
                 ContentValues values = new ContentValues();
@@ -87,14 +81,8 @@ final class Files {
             }
             return uri;
         } catch (Exception e) {
-            if (uri != null) {
-                try {
-                    if (item.tree.isEmpty()) c.getContentResolver().delete(uri, null, null);
-                    else DocumentsContract.deleteDocument(c.getContentResolver(), uri);
-                } catch (Exception ignored) {
-                }
-            }
-            throw new IOException(T.s(R.string.error_save_failed), e);
+            if (uri != null) try {PendingSave.discard(c,item);} catch (IOException ignored) {}
+            throw new SaveFailure(e);
         }
     }
 
@@ -113,6 +101,7 @@ final class Files {
     }
 
     static void remove(Context c, Store.Item item, boolean deleteFile) throws IOException {
+        PendingSave.discard(c,item);
         if (deleteFile && !item.uri.isEmpty()) {
             Uri uri = Uri.parse(item.uri);
             try {
@@ -128,16 +117,26 @@ final class Files {
                 throw new IOException(T.s(R.string.error_file_delete_failed), e);
             }
         }
-        Store.get(c).remove(item.id);
+        Store store = Store.get(c);
+        for (Store.Item job : store.all()) if (job.replaces == item.id) {
+            store.status(job.id, Store.PAUSED, "");
+            remove(c, job, false);
+        }
+        store.remove(item.id);
+        FileRecovery.cancelPending(c,item.id);
+        c.getSharedPreferences("settings", 0).edit().remove("readerViewport." + item.id).apply();
         part(c, item.id).delete();
         cover(c, item.id).delete();
+        FileRecovery.releaseUnused(c, item.uri);
     }
 
     static void rename(Context c, Store.Item item, String title) throws IOException {
         ContentValues values = new ContentValues();
         String clean = Names.title(title);
         // Downloaded files belong to this app; keep the name in sync with the library entry.
-        if (!item.url.isEmpty() && !item.uri.isEmpty()) {
+        boolean selectedReadOnly = c.getContentResolver().getPersistedUriPermissions().stream()
+                .anyMatch(grant -> grant.getUri().toString().equals(item.uri) && grant.isReadPermission() && !grant.isWritePermission());
+        if (!selectedReadOnly && !item.url.isEmpty() && !item.uri.isEmpty()) {
             try {
                 Uri uri = Uri.parse(item.uri);
                 if (DocumentsContract.isDocumentUri(c, uri)) {
